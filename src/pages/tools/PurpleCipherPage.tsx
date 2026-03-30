@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { ToolLayout } from '@/components/ToolLayout';
 import { 
   Settings, ArrowRight, 
@@ -85,7 +85,7 @@ const PurpleCipherPage = () => {
   };
 
   // --- PROSES PESAN ---
-  const processMessage = () => {
+  const processMessage = useCallback(() => {
     let result = "";
     const logs: TraceLog[] = [];
     
@@ -167,11 +167,11 @@ const PurpleCipherPage = () => {
     } else {
       setSelectedStep(null);
     }
-  };
+  }, [initFast, initMed, initSlow, input, mode, selectedStep]);
 
   useEffect(() => {
     processMessage();
-  }, [input, mode, initFast, initMed, initSlow]);
+  }, [processMessage]);
 
   useEffect(() => {
     if (charScrollRef.current) {

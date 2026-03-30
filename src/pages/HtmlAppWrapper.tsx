@@ -1,7 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Home, Maximize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getAppById } from '@/lib/appRegistry';
+import { AppRuntimeBadge } from '@/components/AppRuntimeBadge';
+import { markRuntimeStatus, trackRuntimeEvent } from '@/lib/runtimeInfo';
 
 /**
  * Wrapper untuk HTML apps dengan header Back & Home.
@@ -12,12 +15,35 @@ const HtmlAppWrapper = () => {
   const { appId } = useParams<{ appId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const loadTimeoutRef = useRef<number | null>(null);
+  const [isIframeLoading, setIsIframeLoading] = useState(true);
+  const [iframeFailed, setIframeFailed] = useState(false);
   
   // Check if opened in standalone mode (new tab tanpa header)
   const searchParams = new URLSearchParams(location.search);
   const isStandalone = searchParams.get('standalone') === 'true';
   
   const app = getAppById(`html-${appId}`);
+
+  useEffect(() => {
+    if (!app) return;
+
+    setIsIframeLoading(true);
+    setIframeFailed(false);
+
+    loadTimeoutRef.current = window.setTimeout(() => {
+      setIframeFailed(true);
+      setIsIframeLoading(false);
+      trackRuntimeEvent('html_app_timeout', { appId: app.id });
+    }, 12000);
+
+    return () => {
+      if (loadTimeoutRef.current) {
+        window.clearTimeout(loadTimeoutRef.current);
+      }
+    };
+  }, [app]);
   
   if (!app) {
     return (
@@ -44,15 +70,52 @@ const HtmlAppWrapper = () => {
     window.open(`${location.pathname}?standalone=true`, '_blank');
   };
 
+  const handleIframeLoad = () => {
+    if (loadTimeoutRef.current) {
+      window.clearTimeout(loadTimeoutRef.current);
+      loadTimeoutRef.current = null;
+    }
+
+    const iframeDocument = iframeRef.current?.contentDocument;
+    const title = iframeDocument?.title?.toLowerCase() ?? '';
+    const bodyText = iframeDocument?.body?.innerText?.slice(0, 300).toLowerCase() ?? '';
+
+    if (title.includes('404') || bodyText.includes('not found') || bodyText.includes('404')) {
+      setIframeFailed(true);
+      setIsIframeLoading(false);
+      trackRuntimeEvent('html_app_error', { appId: app.id, reason: 'missing-document' });
+      return;
+    }
+
+    setIframeFailed(false);
+    setIsIframeLoading(false);
+    markRuntimeStatus('lastOpenedHtmlApp', app.id);
+    trackRuntimeEvent('html_app_loaded', { appId: app.id });
+  };
+
+  const handleIframeError = () => {
+    if (loadTimeoutRef.current) {
+      window.clearTimeout(loadTimeoutRef.current);
+      loadTimeoutRef.current = null;
+    }
+
+    setIframeFailed(true);
+    setIsIframeLoading(false);
+    trackRuntimeEvent('html_app_error', { appId: app.id, reason: 'iframe-error' });
+  };
+
   // Jika standalone mode, render iframe full screen tanpa header
   if (isStandalone) {
     return (
       <div className="h-screen w-screen">
         <iframe
+          ref={iframeRef}
           src={iframeSrc}
           className="w-full h-full border-0"
           title={app.name}
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+          onLoad={handleIframeLoad}
+          onError={handleIframeError}
         />
       </div>
     );
@@ -84,6 +147,7 @@ const HtmlAppWrapper = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          <AppRuntimeBadge compact />
           {/* Open in new tab */}
           <Button
             variant="ghost"
@@ -111,11 +175,42 @@ const HtmlAppWrapper = () => {
 
       {/* Iframe Container */}
       <div className="flex-1 relative">
+        {isIframeLoading && !iframeFailed && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/85 backdrop-blur-sm">
+            <div className="rounded-2xl border border-border bg-card px-4 py-3 text-center shadow-lg">
+              <div className="mx-auto mb-2 h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              <p className="text-sm font-medium">Memuat HTML app…</p>
+              <p className="text-xs text-muted-foreground">Menyiapkan konten {app.name}</p>
+            </div>
+          </div>
+        )}
+        {iframeFailed && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/95 px-4">
+            <div className="max-w-md rounded-2xl border border-border bg-card p-6 text-center shadow-xl">
+              <p className="mb-2 text-4xl">🧱</p>
+              <h2 className="text-lg font-semibold">HTML app gagal dimuat</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Konten iframe tidak merespons normal. Coba buka ulang atau kembali ke beranda.
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <Button size="sm" onClick={() => window.location.reload()}>
+                  Muat ulang
+                </Button>
+                <Button size="sm" variant="outline" onClick={handleOpenInNewTab}>
+                  Buka tab baru
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
         <iframe
+          ref={iframeRef}
           src={iframeSrc}
           className="absolute inset-0 w-full h-full border-0"
           title={app.name}
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+          onLoad={handleIframeLoad}
+          onError={handleIframeError}
         />
       </div>
     </div>

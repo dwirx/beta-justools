@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Star, ChevronRight } from 'lucide-react';
 import { UnifiedItem, getTypeBadge } from '@/lib/unifiedRegistry';
 import { CardSkeleton } from './Skeleton';
+import { useMediaQuery } from '@/hooks/usePerformance';
 
 interface VirtualGridProps {
   items: UnifiedItem[];
@@ -58,16 +59,17 @@ VirtualCard.displayName = 'VirtualCard';
 // Virtual Grid dengan windowing untuk performance
 export const VirtualGrid = ({ items, emptyMessage = 'No items found.', isLoading }: VirtualGridProps) => {
   const parentRef = useRef<HTMLDivElement>(null);
-
-  // Calculate columns based on screen width
-  const getColumnCount = () => {
-    if (typeof window === 'undefined') return 2;
-    if (window.innerWidth >= 1280) return 4; // xl
-    if (window.innerWidth >= 1024) return 3; // lg
-    return 2; // sm & default
-  };
-
-  const columnCount = useMemo(() => getColumnCount(), []);
+  const isSmall = useMediaQuery('(min-width: 640px)');
+  const isLarge = useMediaQuery('(min-width: 1024px)');
+  const isExtraLarge = useMediaQuery('(min-width: 1280px)');
+  const columnCount = useMemo(() => {
+    if (isExtraLarge) return 5;
+    if (isLarge) return 4;
+    if (isSmall) return 3;
+    return 2;
+  }, [isExtraLarge, isLarge, isSmall]);
+  const shouldVirtualize = items.length >= 30;
+  const estimatedRowHeight = isSmall ? 220 : 190;
   
   // Calculate row count
   const rowCount = Math.ceil(items.length / columnCount);
@@ -75,8 +77,8 @@ export const VirtualGrid = ({ items, emptyMessage = 'No items found.', isLoading
   const rowVirtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 180, // Estimated row height
-    overscan: 3, // Render 3 rows above/below visible area
+    estimateSize: () => estimatedRowHeight,
+    overscan: 4,
   });
 
   // Loading state
@@ -109,11 +111,11 @@ export const VirtualGrid = ({ items, emptyMessage = 'No items found.', isLoading
   }
 
   // For small lists (< 20 items), use simple grid (no virtualization needed)
-  if (items.length < 20) {
+  if (!shouldVirtualize) {
     return (
       <section className="px-3 sm:px-6 pb-6 sm:pb-12">
         <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
             {items.map((item) => (
               <VirtualCard key={item.id} item={item} />
             ))}
@@ -129,7 +131,7 @@ export const VirtualGrid = ({ items, emptyMessage = 'No items found.', isLoading
       <div className="max-w-6xl mx-auto">
         <div
           ref={parentRef}
-          className="h-[600px] overflow-auto scrollbar-styled"
+          className="h-[70vh] min-h-[420px] max-h-[960px] overflow-auto scrollbar-styled pr-1"
         >
           <div
             style={{
@@ -154,7 +156,7 @@ export const VirtualGrid = ({ items, emptyMessage = 'No items found.', isLoading
                     transform: `translateY(${virtualRow.start}px)`,
                   }}
                 >
-                  <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4 h-full">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3 h-full">
                     {rowItems.map((item) => (
                       <VirtualCard key={item.id} item={item} />
                     ))}

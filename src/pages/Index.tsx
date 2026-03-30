@@ -2,15 +2,12 @@ import { useState, useMemo, useEffect, useRef, memo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, X, WifiOff, Globe, Wrench, Atom } from 'lucide-react';
 import { Header } from '@/components/Header';
-import { UnifiedGrid } from '@/components/UnifiedGrid';
+import { VirtualGrid } from '@/components/VirtualGrid';
 import { GridSkeleton } from '@/components/Skeleton';
 import { useDebounce, useNetworkStatus, useIsMobile } from '@/hooks/usePerformance';
 import {
   getAllItems,
-  getTools,
-  getTsxApps,
-  getHtmlApps,
-  getStats,
+  type UnifiedItem,
   type SectionId,
 } from '@/lib/unifiedRegistry';
 
@@ -36,9 +33,15 @@ const TABS: { id: SectionId | 'all'; label: string; icon: React.ReactNode }[] = 
 // HERO COMPONENT
 // ─────────────────────────────────────────────────────────────────────────────
 
-const Hero = memo(() => {
-  const stats = getStats();
+interface HeroProps {
+  stats: {
+    tools: number;
+    tsxApps: number;
+    htmlApps: number;
+  };
+}
 
+const Hero = memo(({ stats }: HeroProps) => {
   return (
     <section className="py-4 sm:py-6 px-3 sm:px-4">
       <div className="max-w-4xl mx-auto text-center">
@@ -127,6 +130,19 @@ const Index = () => {
   const { isOnline } = useNetworkStatus();
   const isMobile = useIsMobile();
   const [isLoading, setIsLoading] = useState(true);
+  const allItems = useMemo(() => getAllItems(), []);
+  const itemsByTab = useMemo<Record<SectionId | 'all', UnifiedItem[]>>(() => ({
+    all: allItems,
+    tools: allItems.filter((item) => item.type === 'tool'),
+    apps: allItems.filter((item) => item.type === 'tsx-app'),
+    html: allItems.filter((item) => item.type === 'html-app'),
+  }), [allItems]);
+  const stats = useMemo(() => ({
+    total: allItems.length,
+    tools: itemsByTab.tools.length,
+    tsxApps: itemsByTab.apps.length,
+    htmlApps: itemsByTab.html.length,
+  }), [allItems.length, itemsByTab]);
 
   const handleSearchChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(e.target.value);
@@ -141,11 +157,7 @@ const Index = () => {
   }, []);
 
   const filteredItems = useMemo(() => {
-    // Get items based on active tab
-    let items = activeTab === 'all' ? getAllItems() :
-                activeTab === 'tools' ? getTools() :
-                activeTab === 'apps' ? getTsxApps() :
-                getHtmlApps();
+    let items = itemsByTab[activeTab];
 
     // Apply search filter with debounced query
     if (debouncedSearch.trim()) {
@@ -158,9 +170,7 @@ const Index = () => {
     }
 
     return items;
-  }, [activeTab, debouncedSearch]);
-
-  const stats = getStats();
+  }, [activeTab, debouncedSearch, itemsByTab]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -176,7 +186,7 @@ const Index = () => {
         </div>
       )}
 
-      <Hero />
+      <Hero stats={stats} />
 
       {/* Search & Tabs */}
       <div className="px-3 sm:px-4 md:px-6 mb-3 sm:mb-4 sticky top-[45px] sm:top-[52px] z-40 bg-background/98 backdrop-blur-lg py-2 sm:py-2.5 border-b border-border/30">
@@ -236,7 +246,7 @@ const Index = () => {
           </div>
         </section>
       ) : (
-        <UnifiedGrid
+        <VirtualGrid
           items={filteredItems}
           emptyMessage="Tidak ada item yang cocok dengan pencarian."
         />

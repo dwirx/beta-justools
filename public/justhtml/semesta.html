@@ -85,11 +85,17 @@
         import * as THREE from 'three';
         import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+        const isMobileDevice = window.matchMedia('(max-width: 768px)').matches;
+        const isLowPowerDevice =
+            isMobileDevice ||
+            window.devicePixelRatio > 1.5 ||
+            ((navigator.hardwareConcurrency || 8) <= 4);
+
         // --- Konfigurasi ---
         const config = {
             // Galaxy Config
-            count: 40000,
-            size: 0.05,
+            count: isLowPowerDevice ? 16000 : 40000,
+            size: isLowPowerDevice ? 0.04 : 0.05,
             radius: 8,
             branches: 3,
             spin: 1,
@@ -100,13 +106,19 @@
             
             // Solar System Config (Skala Artistik, bukan nyata)
             sunSize: 0.5,
-            planetSpeedMultiplier: 0.5
+            planetSpeedMultiplier: 0.5,
+            sphereSegments: isLowPowerDevice ? 20 : 32,
+            orbitSegments: isLowPowerDevice ? 32 : 64,
+            backgroundStarCount: isLowPowerDevice ? 400 : 1000
         };
 
         let scene, camera, renderer, controls;
         let galaxyGeometry, galaxyMaterial, galaxyPoints;
         let solarSystemGroup;
         const planets = []; // Array untuk menyimpan objek planet agar bisa dianimasikan
+        let starTexture;
+        let animationFrameId = 0;
+        let isPageVisible = true;
 
         // --- Fungsi Helper Tekstur Prosedural (Planet Generator) ---
         function createPlanetTexture(type) {
@@ -159,6 +171,7 @@
         }
 
         function createStarTexture() {
+            if (starTexture) return starTexture;
             const canvas = document.createElement('canvas');
             canvas.width = 32;
             canvas.height = 32;
@@ -170,7 +183,8 @@
             gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
             ctx.fillStyle = gradient;
             ctx.fillRect(0, 0, 32, 32);
-            return new THREE.CanvasTexture(canvas);
+            starTexture = new THREE.CanvasTexture(canvas);
+            return starTexture;
         }
 
         function init() {
@@ -185,7 +199,7 @@
             // 3. Setup Renderer
             renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
             renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
             // Mengaktifkan shadow map untuk efek bayangan planet (opsional, berat di mobile low-end, kita pakai shading basic saja)
             document.getElementById('canvas-container').appendChild(renderer.domElement);
 
@@ -216,9 +230,10 @@
 
             // 7. Events
             window.addEventListener('resize', onWindowResize);
+            document.addEventListener('visibilitychange', handleVisibilityChange);
             
             // 8. Start Loop
-            animate();
+            animate(0);
         }
 
         function generateSolarSystem() {
@@ -226,7 +241,7 @@
             scene.add(solarSystemGroup);
 
             // --- MATAHARI ---
-            const sunGeometry = new THREE.SphereGeometry(config.sunSize, 32, 32);
+            const sunGeometry = new THREE.SphereGeometry(config.sunSize, config.sphereSegments, config.sphereSegments);
             const sunMaterial = new THREE.MeshBasicMaterial({ 
                 map: createPlanetTexture('sun'),
                 color: 0xffdd00 
@@ -253,7 +268,7 @@
                 solarSystemGroup.add(pivot);
 
                 // Geometri Planet
-                const geometry = new THREE.SphereGeometry(size, 32, 32);
+                const geometry = new THREE.SphereGeometry(size, config.sphereSegments, config.sphereSegments);
                 const material = new THREE.MeshStandardMaterial({
                     map: createPlanetTexture(type),
                     roughness: 0.7,
@@ -273,7 +288,7 @@
                 planets.push({ pivot: pivot, mesh: mesh, speed: speed, distance: distance });
 
                 // Jejak Orbit (Garis tipis)
-                const orbitGeo = new THREE.RingGeometry(distance - 0.02, distance + 0.02, 64);
+                const orbitGeo = new THREE.RingGeometry(distance - 0.02, distance + 0.02, config.orbitSegments);
                 const orbitMat = new THREE.MeshBasicMaterial({ 
                     color: 0xffffff, 
                     side: THREE.DoubleSide, 
@@ -351,7 +366,7 @@
         }
 
         function generateBackgroundStars() {
-            const bgCount = 1000;
+            const bgCount = config.backgroundStarCount;
             const bgGeometry = new THREE.BufferGeometry();
             const bgPositions = new Float32Array(bgCount * 3);
             for(let i = 0; i < bgCount * 3; i++) {
@@ -372,10 +387,13 @@
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         }
 
         function animate(time) {
-            requestAnimationFrame(animate);
+            animationFrameId = requestAnimationFrame(animate);
+
+            if (!isPageVisible) return;
 
             const t = time * 0.001; // Konversi ke detik
 
@@ -394,6 +412,20 @@
 
             controls.update();
             renderer.render(scene, camera);
+        }
+
+        function handleVisibilityChange() {
+            isPageVisible = !document.hidden;
+
+            if (!isPageVisible && animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = 0;
+                return;
+            }
+
+            if (isPageVisible && !animationFrameId) {
+                animate(performance.now());
+            }
         }
 
         init();

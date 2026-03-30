@@ -5,6 +5,9 @@ import { BrowserRouter, Routes, Route, useNavigate, Link, useLocation } from "re
 import { ArrowLeft, Home, Maximize2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import PWAUpdatePrompt from "./components/PWAUpdatePrompt";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
+import { RuntimeDebugPanel } from "./components/RuntimeDebugPanel";
+import { AppRuntimeBadge } from "./components/AppRuntimeBadge";
 
 // Lazy load pages for better initial load
 const Index = lazy(() => import("./pages/Index"));
@@ -96,6 +99,7 @@ const AppWithHeader = memo(({ component: Component, name, icon, routePath }: App
         </div>
 
         <div className="flex items-center gap-1.5">
+          <AppRuntimeBadge compact />
           <Button
             variant="ghost"
             size="sm"
@@ -121,7 +125,9 @@ const AppWithHeader = memo(({ component: Component, name, icon, routePath }: App
       
       {/* App Content */}
       <div className="flex-1">
-        <Component />
+        <AppErrorBoundary scope={routePath}>
+          <Component />
+        </AppErrorBoundary>
       </div>
     </div>
   );
@@ -175,45 +181,59 @@ const App = () => (
     <Toaster />
     <PWAUpdatePrompt />
     <BrowserRouter>
-      <Suspense fallback={<LoadingSpinner />}>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          
-          {/* Dynamic Tool Routes - Auto-generated from registry */}
-          {toolRegistry.map((tool) => (
-            <Route 
-              key={tool.id} 
-              path={`/${tool.id}`} 
-              element={<tool.component />} 
-            />
-          ))}
-          
-          {/* Dynamic TSX App Routes - Auto-detected with Back & Home header */}
-          {tsxAppRoutes.map((route) => (
-            <Route 
-              key={route.path} 
-              path={route.path} 
-              element={
-                <AppWithHeader 
-                  component={route.component} 
-                  name={route.name}
-                  icon={route.icon}
-                  routePath={route.path}
-                />
-              } 
-            />
-          ))}
+      <AppErrorBoundary scope="app-shell">
+        <Suspense fallback={<LoadingSpinner />}>
+          <Routes>
+            <Route path="/" element={<Index />} />
+            
+            {/* Dynamic Tool Routes - Auto-generated from registry */}
+            {toolRegistry.map((tool) => (
+              <Route 
+                key={tool.id} 
+                path={`/${tool.id}`} 
+                element={
+                  <AppErrorBoundary scope={tool.id}>
+                    <tool.component />
+                  </AppErrorBoundary>
+                } 
+              />
+            ))}
+            
+            {/* Dynamic TSX App Routes - Auto-detected with Back & Home header */}
+            {tsxAppRoutes.map((route) => (
+              <Route 
+                key={route.path} 
+                path={route.path} 
+                element={
+                  <AppWithHeader 
+                    component={route.component} 
+                    name={route.name}
+                    icon={route.icon}
+                    routePath={route.path}
+                  />
+                } 
+              />
+            ))}
 
-          {/* HTML App Wrapper - Apps with Back & Home header */}
-          <Route path="/html-app/:appId" element={<HtmlAppWrapper />} />
-          
-          {/* My Apps */}
-          <Route path="/myapps" element={<MyAppsPage />} />
-          
-          {/* Catch-all */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </Suspense>
+            {/* HTML App Wrapper - Apps with Back & Home header */}
+            <Route
+              path="/html-app/:appId"
+              element={
+                <AppErrorBoundary scope="html-app-wrapper">
+                  <HtmlAppWrapper />
+                </AppErrorBoundary>
+              }
+            />
+            
+            {/* My Apps */}
+            <Route path="/myapps" element={<MyAppsPage />} />
+            
+            {/* Catch-all */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
+      </AppErrorBoundary>
+      <RuntimeDebugPanel />
     </BrowserRouter>
   </TooltipProvider>
 );

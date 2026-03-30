@@ -1,6 +1,7 @@
 import { memo, useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Github, Zap, ArrowLeft, Menu, X, FolderOpen } from 'lucide-react';
+import { AppRuntimeBadge } from '@/components/AppRuntimeBadge';
 
 interface HeaderProps {
   showBack?: boolean;
@@ -45,6 +46,7 @@ export const Header = memo(({ showBack, toolName }: HeaderProps) => {
       <nav className="hidden sm:flex items-center gap-3">
         {!showBack && (
           <>
+            <AppRuntimeBadge />
             <Link to="/myapps" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors px-2 py-1">
               <FolderOpen className="w-4 h-4" />
               My Apps
@@ -79,6 +81,9 @@ export const Header = memo(({ showBack, toolName }: HeaderProps) => {
           className="absolute top-full left-0 right-0 bg-background border-b border-border shadow-lg sm:hidden z-50"
         >
           <nav className="p-2 flex flex-col gap-1">
+            <div className="px-3 py-2">
+              <AppRuntimeBadge compact />
+            </div>
             <Link 
               to="/myapps" 
               onClick={closeMenu}

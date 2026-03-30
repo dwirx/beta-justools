@@ -15,7 +15,7 @@
 Use TypeScript + React, follow existing formatting (2-space indentation), and keep code lint-clean per `eslint.config.js`. Prefer the `@/` path alias for `src/` imports. Tailwind CSS should use semantic tokens (e.g., `bg-background`, `text-foreground`) and avoid hardcoded colors. For apps, use kebab-case in folder names and route slugs (e.g., `src/apps/my-app/index.tsx` or `src/apps/MyApp.tsx`).
 
 ## Testing Guidelines
-No automated test framework or coverage targets are configured. Run `npm run lint` and do a manual browser smoke test for UI changes. If you introduce tests, document the runner, scripts, and naming pattern here.
+Use `npm test` for lightweight regression checks via Node's built-in `node:test` runner. Keep new test files under `tests/` using the `*.test.mjs` naming pattern. Run `npm run lint` and do a manual browser smoke test for UI changes.
 
 ## Commit & Pull Request Guidelines
 Commit history favors short, sentence-case messages (e.g., "Add ...", "Fix ...", "Update ...", and some "Changes"). Keep messages concise and descriptive; avoid generic "Changes" when possible. PRs should include a summary, verification steps, linked issues, and screenshots for UI changes. Call out when you add/remove apps or tools and whether a dev-server restart is required.

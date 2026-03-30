@@ -47,10 +47,10 @@ export default function EnigmaPro() {
   const [copyFeedback, setCopyFeedback] = useState(null);
 
   // --- LOGIKA INTI ENIGMA ---
-  const toIndex = (char) => char.charCodeAt(0) - 65;
-  const toChar = (index) => String.fromCharCode(((index % 26 + 26) % 26) + 65);
+  const toIndex = useCallback((char) => char.charCodeAt(0) - 65, []);
+  const toChar = useCallback((index) => String.fromCharCode(((index % 26 + 26) % 26) + 65), []);
 
-  const processRotorStep = (currentRotors) => {
+  const processRotorStep = useCallback((currentRotors) => {
     const newRotors = currentRotors.map(r => ({ ...r }));
     const rLeft = newRotors[0]; 
     const rMid = newRotors[1]; 
@@ -61,7 +61,7 @@ export default function EnigmaPro() {
 
     let turnLeft = false;
     let turnMid = false;
-    let turnRight = true; 
+    const turnRight = true; 
 
     if (rMid.pos === notchMid) {
       turnLeft = true;
@@ -75,9 +75,9 @@ export default function EnigmaPro() {
     if (turnRight) rRight.pos = (rRight.pos + 1) % 26;
 
     return newRotors;
-  };
+  }, [toIndex]);
 
-  const processCharEncryption = (char, currentRotors, currentPlugboard, refType) => {
+  const processCharEncryption = useCallback((char, currentRotors, currentPlugboard, refType) => {
     let signal = toIndex(char);
 
     // 1. Plugboard In
@@ -112,7 +112,7 @@ export default function EnigmaPro() {
     if (currentPlugboard[toChar(signal)]) signal = toIndex(currentPlugboard[toChar(signal)]);
 
     return toChar(signal);
-  };
+  }, [toChar, toIndex]);
 
   // --- REAL-TIME PROCESSOR (BATCH) ---
   const processFullText = useCallback((text, type) => {
@@ -150,7 +150,7 @@ export default function EnigmaPro() {
     });
 
     return result;
-  }, [rotors, plugboard, reflectorType, groupByFive]);
+  }, [groupByFive, plugboard, processCharEncryption, processRotorStep, reflectorType, rotors]);
 
   // Reactive Updates
   useEffect(() => {
