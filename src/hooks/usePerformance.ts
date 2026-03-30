@@ -8,6 +8,12 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 
+type IdleCallbackHandle = number;
+type IdleCallback = () => void;
+type NetworkConnection = EventTarget & {
+  effectiveType?: string;
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // DEBOUNCE HOOK
 // ─────────────────────────────────────────────────────────────────────────────
@@ -133,17 +139,21 @@ export function usePreloadImages(imageUrls: string[]) {
 // IDLE CALLBACK HOOK (Run when browser is idle)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function useIdleCallback(callback: () => void, deps: any[] = []) {
+export function useIdleCallback(callback: IdleCallback) {
   useEffect(() => {
     if ('requestIdleCallback' in window) {
-      const id = requestIdleCallback(callback);
-      return () => cancelIdleCallback(id);
+      const idleWindow = window as Window & {
+        requestIdleCallback: (cb: IdleCallback) => IdleCallbackHandle;
+        cancelIdleCallback: (id: IdleCallbackHandle) => void;
+      };
+      const id = idleWindow.requestIdleCallback(callback);
+      return () => idleWindow.cancelIdleCallback(id);
     } else {
       // Fallback for Safari
       const id = setTimeout(callback, 1);
       return () => clearTimeout(id);
     }
-  }, deps);
+  }, [callback]);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -185,19 +195,21 @@ export function useNetworkStatus() {
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
+    const connection = (navigator as Navigator & { connection?: NetworkConnection }).connection;
+    const checkSpeed = () => {
+      if (!connection) return;
+
+      setIsSlowConnection(
+        connection.effectiveType === '2g' || 
+        connection.effectiveType === 'slow-2g'
+      );
+    };
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
     // Check connection speed
-    const connection = (navigator as any).connection;
     if (connection) {
-      const checkSpeed = () => {
-        setIsSlowConnection(
-          connection.effectiveType === '2g' || 
-          connection.effectiveType === 'slow-2g'
-        );
-      };
       checkSpeed();
       connection.addEventListener('change', checkSpeed);
     }
@@ -205,6 +217,7 @@ export function useNetworkStatus() {
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      connection?.removeEventListener('change', checkSpeed);
     };
   }, []);
 
@@ -216,7 +229,7 @@ export function useNetworkStatus() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function measurePerformance(name: string, fn: () => void) {
-  if (process.env.NODE_ENV === 'development') {
+  if (import.meta.env.DEV) {
     const start = performance.now();
     fn();
     const end = performance.now();
@@ -230,9 +243,8 @@ export function measurePerformance(name: string, fn: () => void) {
 // MEMOIZED CALLBACK WITH DEPS
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function useMemoizedCallback<T extends (...args: any[]) => any>(
+export function useMemoizedCallback<T extends (...args: never[]) => unknown>(
   callback: T,
-  deps: any[]
 ): T {
   const ref = useRef<T>(callback);
 
@@ -241,7 +253,7 @@ export function useMemoizedCallback<T extends (...args: any[]) => any>(
   }, [callback]);
 
   return useCallback(
-    ((...args) => ref.current(...args)) as T,
-    deps
+    ((...args: Parameters<T>) => ref.current(...args)) as T,
+    []
   );
 }

@@ -1,38 +1,23 @@
 import { useEffect, useState, useCallback } from 'react';
-import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, X, Download, Clock } from 'lucide-react';
+import { X, Download, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // Storage key for dismissal
 const INSTALL_DISMISSED_KEY = 'pwa_install_dismissed_until';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
 /**
  * PWA Update Prompt Component
- * Menampilkan notifikasi saat ada update baru tersedia
- * Dengan fitur "Don't show today" untuk install prompt
+ * Menampilkan prompt instalasi PWA tanpa mengelola lifecycle update service worker.
  */
 export const PWAUpdatePrompt = () => {
   const [showInstallPrompt, setShowInstallPrompt] = useState(false);
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
-    onRegistered(registration) {
-      console.log('SW Registered:', registration);
-      // Check for updates every 1 hour
-      if (registration) {
-        setInterval(() => {
-          registration.update();
-        }, 60 * 60 * 1000);
-      }
-    },
-    onRegisterError(error) {
-      console.log('SW registration error', error);
-    },
-  });
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   // Check if install prompt should be shown based on dismissal time
   const shouldShowInstallPrompt = useCallback(() => {
@@ -47,7 +32,7 @@ export const PWAUpdatePrompt = () => {
   useEffect(() => {
     const handler = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e);
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
       
       // Only show if not dismissed for today
       if (shouldShowInstallPrompt()) {
@@ -72,10 +57,6 @@ export const PWAUpdatePrompt = () => {
     }
   };
 
-  const handleUpdate = () => {
-    updateServiceWorker(true);
-  };
-
   // Simple dismiss - just hides for now
   const handleDismissInstall = () => {
     setShowInstallPrompt(false);
@@ -90,53 +71,8 @@ export const PWAUpdatePrompt = () => {
     setShowInstallPrompt(false);
   };
 
-  const handleDismissUpdate = () => {
-    setNeedRefresh(false);
-  };
-
   return (
     <>
-      {/* Update Available Prompt */}
-      <AnimatePresence>
-        {needRefresh && (
-          <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 50, scale: 0.9 }}
-            className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-96 z-[100]"
-          >
-            <div className="bg-card border border-border rounded-xl shadow-2xl p-4 backdrop-blur-xl">
-              <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
-                  <RefreshCw className="w-5 h-5 text-primary" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h4 className="font-semibold text-sm">Update Tersedia! 🎉</h4>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Versi baru sudah siap. Refresh untuk mendapatkan fitur terbaru.
-                  </p>
-                  <div className="flex gap-2 mt-3">
-                    <Button size="sm" onClick={handleUpdate} className="h-8 text-xs">
-                      <RefreshCw className="w-3 h-3 mr-1.5" />
-                      Update Sekarang
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={handleDismissUpdate} className="h-8 text-xs">
-                      Nanti
-                    </Button>
-                  </div>
-                </div>
-                <button
-                  onClick={handleDismissUpdate}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Install Prompt */}
       <AnimatePresence>
         {showInstallPrompt && (

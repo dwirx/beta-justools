@@ -27,7 +27,7 @@ export default function App() {
     const date = new Date(year, month - 1);
     
     // Format menggunakan bahasa Indonesia (id-ID)
-    let formatted = date.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+    const formatted = date.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
     
     // Memastikan huruf pertama kapital (Mar, Apr, Mei, dst)
     return formatted.charAt(0).toUpperCase() + formatted.slice(1);
@@ -322,5 +322,4 @@ export default function App() {
     </div>
   );
 }
-
 
