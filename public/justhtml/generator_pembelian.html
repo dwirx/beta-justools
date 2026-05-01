@@ -48,6 +48,22 @@
                 </h2>
                 
                 <div class="space-y-4">
+                    <!-- Fitur Paste Cepat -->
+                    <div class="bg-indigo-50 p-4 rounded-xl border border-indigo-100">
+                        <label class="block text-sm font-semibold text-indigo-900 mb-2 flex items-center gap-2">
+                            <i data-lucide="zap" class="w-4 h-4 text-indigo-600"></i>
+                            Paste Cepat (Auto Deteksi)
+                        </label>
+                        <textarea id="quickPaste" placeholder="Paste data akun mentah di sini...&#10;`email@domain.com`&#10;`password123`" class="w-full border border-indigo-200 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all resize-none text-sm font-mono text-slate-700 placeholder-slate-400" rows="3"></textarea>
+                        <p class="text-xs text-indigo-600 mt-2">Paste teks berisi email dan password di atas, sistem akan otomatis memisahkannya ke kolom di bawah.</p>
+                    </div>
+
+                    <div class="flex items-center gap-3 py-2">
+                        <hr class="flex-grow border-slate-200">
+                        <span class="text-xs text-slate-400 font-bold tracking-wider">ATAU EDIT MANUAL</span>
+                        <hr class="flex-grow border-slate-200">
+                    </div>
+
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Email Akun</label>
                         <div class="relative">
@@ -74,9 +90,15 @@
                             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                 <i data-lucide="link" class="w-4 h-4 text-slate-400"></i>
                             </div>
-                            <input type="text" id="inputLink" value="https://mail.4love.my.id/auth/login" class="pl-10 w-full border border-slate-300 rounded-lg py-2.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                            <select id="inputLink" class="pl-10 pr-8 w-full border border-slate-300 rounded-lg py-2.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all appearance-none bg-white cursor-pointer">
+                                <option value="https://mail.4love.my.id/auth/login">https://mail.4love.my.id/auth/login</option>
+                                <option value="http://xmail.banx.my.id/auth/login">http://xmail.banx.my.id/auth/login</option>
+                            </select>
+                            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+                            </div>
                         </div>
-                        <p class="text-xs text-slate-500 mt-1">Ubah jika link login berbeda.</p>
+                        <p class="text-xs text-slate-500 mt-1">Pilih link login webmail yang sesuai.</p>
                     </div>
                 </div>
 
@@ -117,6 +139,7 @@
         lucide.createIcons();
 
         // Mengambil elemen HTML
+        const quickPaste = document.getElementById('quickPaste');
         const inputEmail = document.getElementById('inputEmail');
         const inputPassword = document.getElementById('inputPassword');
         const inputLink = document.getElementById('inputLink');
@@ -144,10 +167,58 @@ Akses Webmail
             resultText.value = template;
         }
 
-        // Event listener untuk setiap inputan agar update secara real-time
+        // Fungsi Auto Deteksi Paste Cepat
+        function handleQuickPaste() {
+            // Bersihkan tanda backtick (`) dan spasi berlebih di awal/akhir
+            let rawData = quickPaste.value.replace(/`/g, '').trim();
+            if (!rawData) return;
+
+            // Pisahkan berdasarkan baris baru
+            let lines = rawData.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+            
+            let detectedEmail = "";
+            let detectedPassword = "";
+
+            // Deteksi otomatis mana yang email dan mana password
+            for (let i = 0; i < lines.length; i++) {
+                // Cek jika baris mengandung '@' dan tidak ada spasi (kemungkinan besar email)
+                if (lines[i].includes('@') && !lines[i].includes(' ')) {
+                    detectedEmail = lines[i];
+                    // Asumsikan baris berikutnya adalah password (jika ada)
+                    if (i + 1 < lines.length) {
+                        detectedPassword = lines[i + 1];
+                    }
+                    break;
+                }
+            }
+
+            // Fallback: Jika tidak terdeteksi @ tapi ada 2 baris, paksa baris 1 email, baris 2 pass
+            if (!detectedEmail && lines.length >= 2) {
+                detectedEmail = lines[0];
+                detectedPassword = lines[1];
+            }
+
+            // Update kolom manual jika terdeteksi
+            if (detectedEmail) {
+                inputEmail.value = detectedEmail;
+                // Auto pilih link berdasarkan domain email
+                if (detectedEmail.includes('banx.my.id')) {
+                    inputLink.value = "http://xmail.banx.my.id/auth/login";
+                } else if (detectedEmail.includes('4love.my.id')) {
+                    inputLink.value = "https://mail.4love.my.id/auth/login";
+                }
+            }
+            if (detectedPassword) inputPassword.value = detectedPassword;
+
+            // Update hasil akhir
+            updateTemplate();
+        }
+
+        // Event listener
+        quickPaste.addEventListener('input', handleQuickPaste);
         inputEmail.addEventListener('input', updateTemplate);
         inputPassword.addEventListener('input', updateTemplate);
-        inputLink.addEventListener('input', updateTemplate);
+        inputLink.addEventListener('change', updateTemplate);
 
         // Jalankan sekali saat halaman pertama kali dimuat
         updateTemplate();
