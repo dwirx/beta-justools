@@ -2,9 +2,8 @@ const { useMemo } = React;
 
 // Responsive Analytics Modal Component
 const AnalyticsModal = ({ isOpen, onClose, chats, isDark = true }) => {
-    if (!isOpen) return null;
-
     const stats = useMemo(() => {
+        if (!isOpen) return {};
         const data = {};
         chats.forEach(chat => {
             chat.messages.forEach(msg => {
@@ -18,7 +17,9 @@ const AnalyticsModal = ({ isOpen, onClose, chats, isDark = true }) => {
             });
         });
         return data;
-    }, [chats]);
+    }, [isOpen, chats]);
+
+    if (!isOpen) return null;
 
     const totalCost = Object.values(stats).reduce((acc, curr) => acc + curr.cost, 0);
 

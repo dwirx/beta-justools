@@ -91,7 +91,7 @@ const Index = () => {
     : getSavedTab();
 
   const [activeTab, setActiveTabState] = useState<SectionId | 'all'>(initialTab);
-  const [searchQuery, setSearchQuery] = useState(getSavedSearch());
+  const [searchQuery, setSearchQuery] = useState(() => getSavedSearch());
 
   // Update tab and save to storage
   const setActiveTab = useCallback((tab: SectionId | 'all') => {

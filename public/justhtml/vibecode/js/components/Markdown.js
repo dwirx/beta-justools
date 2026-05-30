@@ -6,6 +6,7 @@ const Markdown = ({ content, isDark = true }) => {
 
     useEffect(() => {
         if (!ref.current) return;
+        const timers = [];
 
         ref.current.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
         ref.current.querySelectorAll('pre').forEach(pre => {
@@ -18,10 +19,13 @@ const Markdown = ({ content, isDark = true }) => {
                 navigator.clipboard.writeText(code.innerText);
                 const btn = header.querySelector('.copy-btn');
                 btn.innerText = 'COPIED!';
-                setTimeout(() => btn.innerText = 'COPY', 2000);
+                const id = setTimeout(() => btn.innerText = 'COPY', 2000);
+                timers.push(id);
             };
             pre.insertBefore(header, code);
         });
+
+        return () => timers.forEach(id => clearTimeout(id));
     }, [content]);
 
     return <div ref={ref} className={`prose max-w-none text-sm break-words ${isDark ? 'prose-invert' : ''}`} dangerouslySetInnerHTML={{ __html: marked.parse(content) }} />;

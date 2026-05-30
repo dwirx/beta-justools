@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useReducer } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Home, Maximize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -11,14 +11,31 @@ import { markRuntimeStatus, trackRuntimeEvent } from '@/lib/runtimeInfo';
  * HTML app ditampilkan dalam iframe dengan header di atas.
  * Jika ?standalone=true, tampil full tanpa header.
  */
+
+type IframeState = { isLoading: boolean; isFailed: boolean };
+type IframeAction =
+  | { type: 'RESET' }
+  | { type: 'LOADED' }
+  | { type: 'FAILED' };
+
+function iframeReducer(_state: IframeState, action: IframeAction): IframeState {
+  switch (action.type) {
+    case 'RESET': return { isLoading: true, isFailed: false };
+    case 'LOADED': return { isLoading: false, isFailed: false };
+    case 'FAILED': return { isLoading: false, isFailed: true };
+  }
+}
+
 const HtmlAppWrapper = () => {
   const { appId } = useParams<{ appId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const loadTimeoutRef = useRef<number | null>(null);
-  const [isIframeLoading, setIsIframeLoading] = useState(true);
-  const [iframeFailed, setIframeFailed] = useState(false);
+  const [{ isLoading: isIframeLoading, isFailed: iframeFailed }, dispatch] = useReducer(
+    iframeReducer,
+    { isLoading: true, isFailed: false }
+  );
   
   // Check if opened in standalone mode (new tab tanpa header)
   const searchParams = new URLSearchParams(location.search);
@@ -29,12 +46,10 @@ const HtmlAppWrapper = () => {
   useEffect(() => {
     if (!app) return;
 
-    setIsIframeLoading(true);
-    setIframeFailed(false);
+    dispatch({ type: 'RESET' });
 
     loadTimeoutRef.current = window.setTimeout(() => {
-      setIframeFailed(true);
-      setIsIframeLoading(false);
+      dispatch({ type: 'FAILED' });
       trackRuntimeEvent('html_app_timeout', { appId: app.id });
     }, 12000);
 
@@ -81,14 +96,12 @@ const HtmlAppWrapper = () => {
     const bodyText = iframeDocument?.body?.innerText?.slice(0, 300).toLowerCase() ?? '';
 
     if (title.includes('404') || bodyText.includes('not found') || bodyText.includes('404')) {
-      setIframeFailed(true);
-      setIsIframeLoading(false);
+      dispatch({ type: 'FAILED' });
       trackRuntimeEvent('html_app_error', { appId: app.id, reason: 'missing-document' });
       return;
     }
 
-    setIframeFailed(false);
-    setIsIframeLoading(false);
+    dispatch({ type: 'LOADED' });
     markRuntimeStatus('lastOpenedHtmlApp', app.id);
     trackRuntimeEvent('html_app_loaded', { appId: app.id });
   };
@@ -99,8 +112,7 @@ const HtmlAppWrapper = () => {
       loadTimeoutRef.current = null;
     }
 
-    setIframeFailed(true);
-    setIsIframeLoading(false);
+    dispatch({ type: 'FAILED' });
     trackRuntimeEvent('html_app_error', { appId: app.id, reason: 'iframe-error' });
   };
 
@@ -113,7 +125,7 @@ const HtmlAppWrapper = () => {
           src={iframeSrc}
           className="w-full h-full border-0"
           title={app.name}
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+          sandbox="allow-scripts allow-forms allow-popups"
           onLoad={handleIframeLoad}
           onError={handleIframeError}
         />
@@ -208,7 +220,7 @@ const HtmlAppWrapper = () => {
           src={iframeSrc}
           className="absolute inset-0 w-full h-full border-0"
           title={app.name}
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+          sandbox="allow-scripts allow-forms allow-popups"
           onLoad={handleIframeLoad}
           onError={handleIframeError}
         />

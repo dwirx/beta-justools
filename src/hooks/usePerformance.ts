@@ -40,7 +40,8 @@ export function useDebounce<T>(value: T, delay: number): T {
 
 export function useThrottle<T>(value: T, interval: number): T {
   const [throttledValue, setThrottledValue] = useState<T>(value);
-  const lastExecuted = useRef<number>(Date.now());
+  const lastExecuted = useRef<number | null>(null);
+  if (lastExecuted.current === null) lastExecuted.current = Date.now();
 
   useEffect(() => {
     if (Date.now() >= lastExecuted.current + interval) {
@@ -73,6 +74,13 @@ export function useInView(options: UseInViewOptions = {}) {
   const { threshold = 0, rootMargin = '100px', triggerOnce = true } = options;
   const ref = useRef<HTMLElement | null>(null);
   const [isInView, setIsInView] = useState(false);
+  const prevTriggerOnce = useRef(triggerOnce);
+
+  // Adjust state inline during render when triggerOnce prop changes
+  if (prevTriggerOnce.current !== triggerOnce) {
+    prevTriggerOnce.current = triggerOnce;
+    if (triggerOnce) setIsInView(false);
+  }
 
   useEffect(() => {
     const element = ref.current;
